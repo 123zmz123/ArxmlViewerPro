@@ -40,6 +40,13 @@ private slots:
     void onForward();
 
 private:
+    enum ItemRolePos {
+        RoleUuid     = Qt::UserRole,
+        RoleTag      = Qt::UserRole + 1,  // QString  标签名
+        RoleFilePath = Qt::UserRole + 2,  // QString  所属文件完整路径
+        RoleCurPath  = Qt::UserRole + 3,  // QString  节点短名路径
+        RoleFullText = Qt::UserRole + 4,  // QString  引用全路径/文本
+    };
     struct NavPosition {
         QString filePath;
         QString curPath;

@@ -116,7 +116,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     // 双击切换完整/简略路径
     connect(m_treeView, &QTreeView::doubleClicked, this, [this](const QModelIndex &idx) {
-        QString full = idx.data(Qt::UserRole + 4).toString();
+        QString full = idx.data(RoleFullText).toString();
         if (full.isEmpty() || !full.contains("/")) return;
 
         QString cur = idx.data(Qt::DisplayRole).toString();
@@ -407,11 +407,11 @@ void MainWindow::walkDomNode(const QDomElement &el, QStandardItem *parent,
     }
 
     QStandardItem *item = new QStandardItem(display);
-    item->setData(uuid, Qt::UserRole);
-    item->setData(tag,  Qt::UserRole + 1);
-    item->setData(filePath, Qt::UserRole + 2);
-    item->setData(curPath, Qt::UserRole + 3);
-    item->setData(fullText, Qt::UserRole + 4);
+    item->setData(uuid, RoleUuid);
+    item->setData(tag,  RoleTag);
+    item->setData(filePath, RoleFilePath);
+    item->setData(curPath, RoleCurPath);
+    item->setData(fullText, RoleFullText);
     item->setToolTip(curPath);
     item->setFlags(item->flags() & ~Qt::ItemIsEditable);
 
@@ -529,19 +529,25 @@ void MainWindow::onTreeContextMenu(const QPoint &pos)
 {
     QModelIndex idx = m_treeView->indexAt(pos);
     if (!idx.isValid()) return;
-
-    QString fullText = idx.data(Qt::UserRole + 4).toString();
+    if (idx.column() != 0)
+    idx = idx.siblingAtColumn(0);   // Qt6 有 siblingAtColumn
+    
+    QString fullText = idx.data(RoleFullText).toString();
     bool isPath = fullText.contains("/");
+    bool isContent =  !fullText.isEmpty();
 
     QMenu menu;
     QAction *navAction = menu.addAction("Navigate to Reference");
     navAction->setEnabled(isPath);
 
-    QAction *copyAction = menu.addAction("Copy Path");
-    copyAction->setEnabled(true);
+    QAction *copyPathAction = menu.addAction("Copy Path");
+    copyPathAction->setEnabled(true);
 
     QAction *dumpAction = menu.addAction("Detail Structure");
     dumpAction->setEnabled(true);
+
+    QAction *copyContentAction = menu.addAction("Copy Content");
+    copyContentAction->setEnabled(isContent);
 
     QAction *chosen = menu.exec(m_treeView->viewport()->mapToGlobal(pos));
     if (chosen == navAction && isPath) {
@@ -623,18 +629,20 @@ void MainWindow::onTreeContextMenu(const QPoint &pos)
             statusBar()->showMessage(
                 QString("Navigated to %1").arg(QFileInfo(targetFile).fileName()));
         }
-    } else if (chosen == copyAction) {
-        QString curPath = idx.data(Qt::UserRole + 3).toString();
+    } else if (chosen == copyPathAction) {
+        QString curPath = idx.data(RoleCurPath).toString();
         QApplication::clipboard()->setText(curPath);
     } else if (chosen == dumpAction) {
-        QString curPath  = idx.data(Qt::UserRole + 3).toString();
-        QString filePath = idx.data(Qt::UserRole + 2).toString();
+        QString curPath  = idx.data(RoleCurPath).toString();
+        QString filePath = idx.data(RoleFilePath).toString();
         if (ArxmlParser *p = m_parsers.value(filePath, nullptr)) {
             showTextDialog("Structure — " + curPath, p->dumpReadableByPath(curPath));
         } else {
             QMessageBox::information(this, "Show Structure",
                                      "Parser not found for this file.");
         }
+    }else if(chosen == copyContentAction) {
+        QApplication::clipboard()->setText(fullText);
     }
 }
 
