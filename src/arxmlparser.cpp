@@ -5,7 +5,8 @@
 #include <QFileInfo>
 #include <QDomNodeList>
 #include <QUuid>
-
+#include <functional>
+#include <QSet>
 namespace {
     bool hasElementChild(const QDomElement &el) {
         const QDomNodeList ch = el.childNodes();
@@ -314,4 +315,52 @@ QString ArxmlParser::dumpReadableByPath(const QString &path)
     if (el.isNull())
         return QString("(not found: %1)").arg(path);
     return dumpReadable(el);
+}
+
+QStringList ArxmlParser::searchContent(const QString &content,bool exact, bool caseSensitive) const 
+{
+    QStringList result;
+    if (content.isEmpty() || m_doc.isNull())
+        return result;
+
+    const Qt::CaseSensitivity cs = caseSensitive? Qt::CaseSensitive: Qt::CaseInsensitive;
+    QSet<QString> seen;
+    std::function<void(const QDomElement &, const QString &)> walk =
+        [&](const QDomElement &el, const QString &pathPrefix)
+        {
+            // 当前元素的“地址”= 祖先路径 + 自身 SHORT-NAME（无则沿用）
+            const QString shortName = collectChildText(el, "SHORT-NAME");
+            const QString curPath   = shortName.isEmpty() ? pathPrefix
+                                                          : pathPrefix + "/" + shortName;
+
+            const QDomNodeList kids = el.childNodes();
+
+            bool matched=false;
+            // 1) 本元素是否有“直接文本节点”包含 needle
+            for (int i = 0; i < kids.count(); ++i) {
+                const QDomNode n = kids.at(i);
+                if (exact == false && n.isText() && n.nodeValue().contains(content, cs))
+                {
+                    matched=true;
+                    break;
+                }
+                else if (exact == true && n.isText() && n.nodeValue().trimmed().compare(content,cs)==0) {
+                    matched=true;
+                    break;
+                }
+            }
+            if (matched == true && !curPath.isEmpty() && !seen.contains(curPath))
+            {
+                seen.insert(curPath);
+                result.append(curPath);
+            }
+            // 2) 递归子元素
+            for (int i = 0; i < kids.count(); ++i) {
+                if (kids.at(i).isElement())
+                    walk(kids.at(i).toElement(), curPath);
+            }
+        };
+
+    walk(m_doc.documentElement(), QString());
+    return result;
 }

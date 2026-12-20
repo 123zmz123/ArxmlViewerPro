@@ -5,6 +5,7 @@
 #include <QDomDocument>
 #include <QDomElement>
 #include <QDomNodeList>
+#include <QStringList>
 
 class ArxmlDatabase;
 
@@ -33,6 +34,7 @@ public:
     static QString dumpReadable(const QDomElement &el);
 
     QString dumpReadableByPath(const QString &path);
+    QStringList searchContent(const QString &content,bool exact=false, bool caseSensitive =  false) const;
 
 private:
     QDomDocument m_doc;
