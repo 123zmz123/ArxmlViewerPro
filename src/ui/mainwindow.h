@@ -60,6 +60,8 @@ private:
     void recordCurrentPosition();
     void navigateToPosition(const NavPosition &pos);
     void showTextDialog(const QString &title, const QString &text);
+    QList<NavPosition> searchAllParsersContent(const QString &needle, bool exact, bool caseSensitive);
+    void showContentResultsDialog(const QList<NavPosition> &results);
 
     Ui::MainWindow *ui;
     QString m_currentDir;

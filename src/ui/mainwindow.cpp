@@ -24,6 +24,7 @@
 #include <QPlainTextEdit>
 #include <QVBoxLayout>
 #include <QFont>
+#include <QListWidget>
 
 namespace {
 // 悬停把“十进制整数”显示成十六进制；只影响绘制，不改模型
@@ -470,37 +471,70 @@ void MainWindow::onSearch()
         return;
     }
 
-    QSqlQuery q = m_db->searchByShortName(keyword);
-    QStringList foundUuids;
-    while (q.next())
-        foundUuids.append(q.value("uuid").toString());
+    // 默认：内容搜索（遍历所有已加载的 parser），结果在新窗口列表展示
+    const QList<NavPosition> results =
+        searchAllParsersContent(keyword, /*exact=*/false, /*caseSensitive=*/false);
 
     statusBar()->showMessage(
-        QString("Found %1 matches for \"%2\"").arg(foundUuids.size()).arg(keyword));
+        QString("Content search \"%1\": %2 matches").arg(keyword).arg(results.size()));
 
-    if (foundUuids.isEmpty()) return;
+    if (results.isEmpty())
+        return;
 
-    // 高亮匹配项
-    QSet<QString> matchSet(foundUuids.begin(), foundUuids.end());
+    showContentResultsDialog(results);
+}
 
-    std::function<void(QStandardItem *)> highlight =
-        [&](QStandardItem *item) {
-            QString uuid = item->data(Qt::UserRole).toString();
-            if (!uuid.isEmpty() && matchSet.contains(uuid)) {
-                m_treeView->scrollTo(item->index());
-                m_treeView->setCurrentIndex(item->index());
-                QModelIndex idx = item->index();
-                while (idx.isValid()) {
-                    m_treeView->expand(idx);
-                    idx = idx.parent();
-                }
-            }
-            for (int r = 0; r < item->rowCount(); r++)
-                highlight(item->child(r));
-        };
+QList<MainWindow::NavPosition> MainWindow::searchAllParsersContent(
+    const QString &needle, bool exact, bool caseSensitive)
+{
+    QList<NavPosition> out;
+    if (needle.isEmpty())
+        return out;
 
-    for (int r = 0; r < m_treeModel->rowCount(); r++)
-        highlight(m_treeModel->item(r));
+    statusBar()->showMessage(QString("Searching content \"%1\"...").arg(needle));
+    qApp->processEvents();
+
+    int n = 0;
+    for (auto it = m_parsers.constBegin(); it != m_parsers.constEnd(); ++it) {
+        const QStringList paths = it.value()->searchContent(needle, exact, caseSensitive);
+        for (const QString &p : paths)
+            out.append({ it.key(), p });
+        if (++n % 20 == 0)
+            qApp->processEvents();
+    }
+    return out;
+}
+
+void MainWindow::showContentResultsDialog(const QList<NavPosition> &results)
+{
+    auto *dlg = new QDialog(this);
+    dlg->setWindowTitle(QString("Content matches (%1)").arg(results.size()));
+    dlg->resize(760, 520);
+
+    auto *lay  = new QVBoxLayout(dlg);
+    auto *list = new QListWidget(dlg);
+
+    for (const NavPosition &r : results) {
+        auto *item = new QListWidgetItem(
+            QFileInfo(r.filePath).fileName() + "  →  " + r.curPath);
+        item->setToolTip(r.filePath + "\n" + r.curPath);
+        item->setData(Qt::UserRole,     r.filePath);
+        item->setData(Qt::UserRole + 1, r.curPath);
+        list->addItem(item);
+    }
+    lay->addWidget(list);
+
+    // 单击即跳转，对话框保持打开，方便挨个看
+    connect(list, &QListWidget::itemClicked, this, [this](QListWidgetItem *it) {
+        if (!it) return;
+        NavPosition pos{ it->data(Qt::UserRole).toString(),
+                         it->data(Qt::UserRole + 1).toString() };
+        recordCurrentPosition();
+        navigateToPosition(pos);
+    });
+
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->show();
 }
 
 void MainWindow::showTextDialog(const QString &title, const QString &text)
