@@ -84,7 +84,7 @@ jump straight to that file and node in the main window.
 
 ## Right-click menu on a tree node
 
-Right-click any node in the structure tree to get four actions:
+Right-click any node in the structure tree to get five actions:
 
 | Action | What it does | Enabled when |
 |--------|--------------|--------------|
@@ -92,6 +92,7 @@ Right-click any node in the structure tree to get four actions:
 | **Copy Path** | Copy the node's AUTOSAR path (`/…/short-name`) to the clipboard. | Always. |
 | **Copy Content** | Copy the node's full text content (e.g. a `VALUE` or a reference path) to the clipboard. | The node is a leaf that has text. |
 | **Detail Structure** | Open a window with a readable dump of the selected node's structure. | Always. |
+| **Collect Config** | Collect all configuration parameters (`key/value`) under the selected node (the whole subtree is flattened) and show them as `parameter = value` lines in a window. | Always. |
 
 ---
 

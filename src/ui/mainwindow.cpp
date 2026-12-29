@@ -583,6 +583,9 @@ void MainWindow::onTreeContextMenu(const QPoint &pos)
     QAction *copyContentAction = menu.addAction("Copy Content");
     copyContentAction->setEnabled(isContent);
 
+    QAction *collectAction = menu.addAction("Collect Config");
+    collectAction->setEnabled(true);
+
     QAction *chosen = menu.exec(m_treeView->viewport()->mapToGlobal(pos));
     if (chosen == navAction && isPath) {
         // 调试：查询 DB 并显示结果
@@ -677,6 +680,22 @@ void MainWindow::onTreeContextMenu(const QPoint &pos)
         }
     }else if(chosen == copyContentAction) {
         QApplication::clipboard()->setText(fullText);
+    } else if (chosen == collectAction) {
+        const QString curPath  = idx.data(RoleCurPath).toString();
+        const QString filePath = idx.data(RoleFilePath).toString();
+        ArxmlParser *p = m_parsers.value(filePath, nullptr);
+        if (!p) {
+            QMessageBox::information(this, "Collect Config",
+                                     "Parser not found for this file.");
+            return;
+        }
+        const QStringList kv = p->collectKeyValueByPath(curPath);
+        QString text;
+        for (int i = 0; i + 2 < kv.size(); i += 3)
+            text += kv[i+1].section('/', -1) + " = " + kv[i + 2] + "\n";
+        if (text.isEmpty())
+            text = "(no config found under this path)";
+        showTextDialog("Config — " + curPath, text);
     }
 }
 
