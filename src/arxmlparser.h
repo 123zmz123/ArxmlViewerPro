@@ -31,9 +31,12 @@ public:
     // 工具方法
     static QString collectChildText(const QDomElement &el, const QString &tagName);
 
+    static QStringList collectChildKeyValuePair(const QDomElement &el);
+
     static QString dumpReadable(const QDomElement &el);
 
     QString dumpReadableByPath(const QString &path);
+    QStringList collectKeyValueByPath(const QString &path);
     QStringList searchContent(const QString &content,bool exact=false, bool caseSensitive =  false) const;
 
 private:

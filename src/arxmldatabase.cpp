@@ -33,6 +33,7 @@ bool ArxmlDatabase::init(const QString &dbPath)
     QSqlQuery drop(m_db);
     drop.exec("DROP TABLE IF EXISTS elements");
     drop.exec("DROP TABLE IF EXISTS indexed_files");
+    drop.exec("DROP TABLE IF EXISTS param_configs");
 
     createTables();
     return true;
@@ -59,6 +60,14 @@ void ArxmlDatabase::createTables()
            "file_mtime    INTEGER,"
            "indexed_at    DATETIME DEFAULT CURRENT_TIMESTAMP,"
            "element_count INTEGER DEFAULT 0"
+           ")");
+
+    q.exec("CREATE TABLE IF NOT EXISTS param_configs ("
+           "file_path     TEXT NOT NULL,"
+           "full_path       TEXT,"
+           "key_tag         TEXT,"
+           "k             TEXT,"
+           "value           TEXT"
            ")");
 
     q.exec("CREATE INDEX IF NOT EXISTS idx_elements_short_name ON elements(short_name)");
@@ -171,6 +180,25 @@ bool ArxmlDatabase::insertElement(const QString &uuid,
     q.addBindValue(filePath);
     q.addBindValue(depth);
     q.addBindValue(fullPath);
+    q.addBindValue(value);
+    return q.exec();
+}
+
+bool ArxmlDatabase::insertParams(
+                                   const QString &filePath,
+                                   const QString &fullPath,
+                                   const QString &key_tag,
+                                   const QString &k,
+                                   const QString &value)
+{
+    QSqlQuery q(m_db);
+    q.prepare("INSERT OR REPLACE INTO param_configs "
+              "(file_path, full_path,key_tag, k, value) "
+              "VALUES (?, ?, ?, ?, ?)");
+    q.addBindValue(filePath);
+    q.addBindValue(fullPath);
+    q.addBindValue(key_tag);
+    q.addBindValue(k);
     q.addBindValue(value);
     return q.exec();
 }

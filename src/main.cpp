@@ -20,11 +20,17 @@ int main(int argc, char *argv[])
 
         qDebug().noquote() << "parsed:" << parser.filePath();
 
-        const QStringList paths = parser.searchContent("Abstr_CanIf_TxConfirmation_Notify",true);
-        qDebug() << "matches:" << paths.size();
-        for(const QString &p : paths)
-            qDebug().noquote() << "  " << p;
-        return 0;
+        auto res = parser.collectKeyValueByPath("/Continental_08/PowerSAR/Icsp_Mepa/EcucModuleConfigurationValuess/icsp_mepa_cnf/S1_QM/CanReceive");
+        for (int i = 0; i + 2 < res.size(); i += 3)
+        {
+            const QString keyShort = res[i+1].section('/', -1); // 只取末段（参数名）
+            qDebug().noquote() << res[i]+":" + keyShort + " = " + res[i + 2];
+        }
+        // const QStringList paths = parser.searchContent("Abstr_CanIf_TxConfirmation_Notify",true);
+        // qDebug() << "matches:" << paths.size();
+        // for(const QString &p : paths)
+        //     qDebug().noquote() << "  " << p;
+        // return 0;
 
     #else
     QApplication app(argc, argv);

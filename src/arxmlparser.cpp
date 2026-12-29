@@ -83,6 +83,26 @@ namespace {
     }
 }
 
+void collectKeyValueByPathRec(QDomElement el, QStringList &res){
+    const QDomNodeList kids = el.childNodes();
+    for (int i = 0;i<kids.count();i++){
+        if (!kids.at(i).isElement()) continue;
+        const QDomElement child = kids.at(i).toElement();
+        if (child.tagName() == "VALUE" || child.tagName() == "VALUE-REF")
+        {
+            const QDomElement keyEl = child.previousSiblingElement();
+            if (!keyEl.isNull()) {
+                res.append(keyEl.tagName().trimmed());
+                res.append(keyEl.text().trimmed());
+                res.append(child.text());
+            }
+            continue;
+        }
+
+        collectKeyValueByPathRec(child, res);
+    }
+}
+
 bool ArxmlParser::parseFile(const QString &filePath)
 {
     QFile file(filePath);
@@ -280,6 +300,19 @@ void ArxmlParser::indexElementToDb(ArxmlDatabase &db, const QDomElement &el,
                          "", "justPath", m_filePath, depth, parentPath, "");
     }
 
+    if (el.tagName().contains("-PARAM-VALUE") && !el.tagName().contains("VALUES")) {
+        const QStringList kv = collectChildKeyValuePair(el);
+        for(int i=0; i+2 < kv.size();i+=3)
+            db.insertParams(m_filePath, parentPath, kv[i], kv[i + 1],kv[i+2]);
+    }
+
+    if (el.tagName().contains("REFERENCE-VALUE") && !el.tagName().contains("VALUES")) {
+        const QStringList kv = collectChildKeyValuePair(el);
+        for(int i=0; i+2 < kv.size();i+=3)
+            db.insertParams(m_filePath, parentPath, kv[i], kv[i + 1],kv[i+2]);
+    }
+
+
     QDomNodeList children = el.childNodes();
     for (int i = 0; i < children.count(); i++) {
         if (children.at(i).isElement()) {
@@ -301,6 +334,31 @@ QString ArxmlParser::collectChildText(const QDomElement &el, const QString &tagN
     return QString();
 }
 
+QStringList ArxmlParser::collectChildKeyValuePair(const QDomElement &el)
+{
+    QStringList res;
+    const QDomNodeList children = el.childNodes();
+    for (int i = 0; i < children.count(); ++i) {
+        if (!children.at(i).isElement())
+            continue;
+
+        const QDomElement valEl = children.at(i).toElement();
+        if (valEl.tagName() != "VALUE")
+            continue;
+
+        // 结构化提取：VALUE 的上一个“元素兄弟”就是 key。
+        // previousSiblingElement() 会自动跳过标签间的空白文本节点（这正是 at(i-1) 出错的根因）。
+        const QDomElement keyEl = valEl.previousSiblingElement();
+        if (keyEl.isNull())
+            continue;
+
+        res.append(keyEl.tagName().trimmed());
+        res.append(keyEl.text().trimmed());   // key：如 DEFINITION-REF 的路径文本
+        res.append(valEl.text());             // value
+    }
+    return res;
+}
+
 QString ArxmlParser::dumpReadable(const QDomElement &el)
 {
     QString out;
@@ -315,6 +373,15 @@ QString ArxmlParser::dumpReadableByPath(const QString &path)
     if (el.isNull())
         return QString("(not found: %1)").arg(path);
     return dumpReadable(el);
+}
+
+QStringList ArxmlParser::collectKeyValueByPath(const QString &path) {
+    QStringList res;
+    QDomElement el =  findByPath(path);
+    if (el.isNull()) return res;
+    collectKeyValueByPathRec(el,res);
+    return res;
+
 }
 
 QStringList ArxmlParser::searchContent(const QString &content,bool exact, bool caseSensitive) const 

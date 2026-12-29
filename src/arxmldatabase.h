@@ -39,6 +39,12 @@ public:
                        const QString &fullPath,
                        const QString &value);
 
+    bool insertParams(
+        const QString &filePath,
+        const QString &fullPath,
+        const QString &key_tag,
+        const QString &key,
+        const QString &value);
     QSqlQuery searchByUuid(const QString &uuid);
 
     // 查询
