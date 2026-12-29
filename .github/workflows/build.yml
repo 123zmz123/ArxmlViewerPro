@@ -53,13 +53,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-qt6-base
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-gcc
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gcc
       - name: Build (CMake)
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -71,7 +71,7 @@ jobs:
           mkdir -p release/plugins
 
           # --- Qt 运行时插件（platforms 必须有，否则提示找不到 windows 平台插件）---
-          QT_PLUGIN_DIR=/mingw64/share/qt6/plugins
+          QT_PLUGIN_DIR=/ucrt64/share/qt6/plugins
           cp -r "$QT_PLUGIN_DIR/platforms"     release/plugins/
           cp -r "$QT_PLUGIN_DIR/styles"        release/plugins/
           cp -r "$QT_PLUGIN_DIR/imageformats"  release/plugins/
@@ -103,8 +103,8 @@ jobs:
                 *" $dll "*) continue ;;
               esac
               seen="$seen $dll"
-              if [ -f "/mingw64/bin/$dll" ]; then
-                cp "/mingw64/bin/$dll" release/
+              if [ -f "/ucrt64/bin/$dll" ]; then
+                cp "/ucrt64/bin/$dll" release/
                 queue+=("release/$dll")
               fi
             done < <(objdump -p "$cur" | sed -n 's/.*DLL Name: //p' | sort -u)
@@ -113,7 +113,7 @@ jobs:
           # --- 校验：所有来自 MSYS2 的依赖都必须已收集，否则 CI 直接失败 ---
           for f in release/ArxmlViewerPro.exe $(find release -name '*.dll'); do
             while IFS= read -r dll; do
-              if [ -f "/mingw64/bin/$dll" ] && [ ! -f "release/$dll" ]; then
+              if [ -f "/ucrt64/bin/$dll" ] && [ ! -f "release/$dll" ]; then
                 echo "::error::missing runtime dll: $dll (needed by ${f#release/})"
                 exit 1
               fi
