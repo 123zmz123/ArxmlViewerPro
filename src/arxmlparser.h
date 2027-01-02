@@ -37,6 +37,7 @@ public:
 
     QString dumpReadableByPath(const QString &path);
     QStringList collectKeyValueByPath(const QString &path);
+    QStringList collectKeyValueByPathWithFilter(const QString &path, const QStringList &tagFilter, const QStringList &keyFilter, const QStringList &valFilter);
     QStringList searchContent(const QString &content,bool exact=false, bool caseSensitive =  false) const;
 
 private:

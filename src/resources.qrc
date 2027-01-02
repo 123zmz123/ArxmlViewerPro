@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>ui/icon.png</file>
+        <file>ui/icon2.png</file>
         <file>ui/style.qss</file>
     </qresource>
 </RCC>

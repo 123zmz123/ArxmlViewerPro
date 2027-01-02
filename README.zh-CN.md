@@ -76,7 +76,7 @@ ARXML 对机器友好，但对人脑来说是负担：它被埋在
 
 ## 树节点右键菜单
 
-右键结构树中的任意节点，有五个操作：
+右键结构树中的任意节点，有六个操作：
 
 | 操作 | 作用 | 何时可用 |
 |------|------|----------|
@@ -85,6 +85,94 @@ ARXML 对机器友好，但对人脑来说是负担：它被埋在
 | **Copy Content** | 复制节点的完整文本内容（如 `VALUE` 或引用路径）到剪贴板。 | 有文本的叶子节点。 |
 | **Detail Structure** | 弹出窗口，显示所选节点结构的可读 dump。 | 始终。 |
 | **Collect Config** | 收集所选节点下所有配置参数（`key/value`，会扁平化整棵子树），以 `参数 = 值` 列表在窗口中显示。 | 始终。 |
+| **ChainSearch (use as seed)** | 把该节点填进 Chain Search 面板的 **Seed File** / **Seed Path** 并打开面板。 | 始终。 |
+
+---
+
+## Chain Search（Insight 链式搜索）
+
+Chain Search 沿 ARXML 引用跨文件追一条“链”：从**种子节点**出发，每一步从上一
+步产出的记录里取出 `value` / `key` / `path`，要么做一次内容搜索，要么在某个路径下
+收集配置参数。整条链用一个小文本 DSL 描述，命名的链可以存在 exe 同目录的
+`advancedSearch.txt` 里复用。
+
+### 打开方式
+
+- 标题栏 **Insight ▾ → Chain Search** 切换右侧的 **Chain Search** 停靠面板；
+- 右键结构树节点 → **ChainSearch (use as seed)**：自动填入 **Seed File** /
+  **Seed Path** 并打开面板。
+
+### Seed（种子）
+
+| 字段 | 含义 |
+|------|------|
+| **Seed File** | ARXML 文件路径的子串——取第一个匹配的已加载文件（如 `icsp_mepa_cnf`）。 |
+| **Seed Path** | 起始节点的 AUTOSAR 路径（如 `/Continental_08/.../CanTransmit`）。 |
+| **Tag F** | 可选的 tag 过滤，`;` 分隔；收集种子参数时生效。 |
+| **Key F** | 可选的 key 过滤，`;` 分隔。 |
+| **Val F** | 可选的 value 过滤，`;` 分隔。 |
+
+点 **Run** 时先收集 **Seed Path** 下的所有 `key/value` 参数，作为 **Step 0**
+记录（`tag`、`key`、`value`）。
+
+### Steps（一行一步）
+
+```
+file=<kw> mode=config|search path=value|key|path|<literal> [kf=a,b] [vf=a,b] [transform=None|LastSegment|FirstSegment]
+```
+
+| 词法 | 含义 |
+|------|------|
+| `file=` | **必填**。文件关键字——取第一个路径包含它的已加载文件作为本步目标。 |
+| `mode=` | `config`（默认）：把取到的值当**路径**，在其下收集 `key/value` 参数（受 `kf`/`vf` 过滤）。`search`：把取到的值当**内容搜索关键字**，跑 `searchContent()`，产出匹配的**路径**（作为下一步输入）。 |
+| `path=` | 从上一阶段每条记录里取什么：`value`（默认）、`key`、`path`；都不是则当**字面字符串**。 |
+| `kf=` | 逗号分隔的 key 过滤（只保留匹配的参数）。 |
+| `vf=` | 逗号分隔的 value 过滤。 |
+| `transform=` | 仅 `config` 模式：把取到的字符串裁剪后再当路径——`None`（默认）、`LastSegment`（最后一个 `/` 之后）、`FirstSegment`（第一个 `/` 之前）。 |
+
+- `#` 起注释；空行忽略；
+- 语法错误（缺 `file=`、未知 token、`mode` / `transform` 非法）会弹窗并给出**行号**。
+
+每一步吃上一步的记录（每步内部去重）；某一步没有产出时，链自动结束。
+
+### 结果
+
+结果按 step 分组（`Step 0` = 种子，`Step 1…N` = 各步）。每个 `文件 -> 路径`
+分组里，匹配的参数以缩进的 `key = value` 形式列在下面。点击**文件名**链接可跳到
+主窗口对应文件/节点。Steps 与 Results 之间是可拖动的竖向分割条。
+
+### advancedSearch.txt（命名搜索）
+
+`advancedSearch.txt` 从 **exe 所在目录**读取（`QCoreApplication::applicationDirPath()`；
+不存在时自动建空文件）。**Search** 下拉框列出其中的定义；选中某个会**重新读盘**并
+把该定义的正文载入 Steps 编辑器。
+
+```
+pdur_down_search:
+seedKeyFilter=PduRDestPduRef
+file=canif_canif_ecuc mode=search path=value
+file=canif_canif_ecuc mode=config path=path kf=CanIfTxPduBufferRef
+file=canif_canif_ecuc mode=config path=value kf=CanIfBufferHthRef
+file=canif_canif_ecuc mode=config path=value kf=CanIfHthIdSymRef
+file=can_can_ecuc mode=config path=value
+```
+
+- 以 `:` 结尾（且不含 `=`）的行是一个新定义的名字，后面的行是它的正文（直到下一个
+  `name:`）；
+- 可选的 `seedTagFilter=` / `seedKeyFilter=` / `seedValFilter=` 行**保留在 Steps 正文里**
+  （可见、可直接编辑），同时镜像到 **Tag F / Key F / Val F** 输入框；改任意一边都会同步，
+  Run / Save 以正文为准读这些过滤；
+- **Save** 按钮：把当前选中的定义（Steps 正文，含其中的 `seed*Filter=` 行）写回
+  `advancedSearch.txt`，Run 按钮旁会短暂显示 `Saved: <name>`；
+- **New Search** 按钮：输入名字，把当前编辑器内容存成一条新定义（同名则覆盖）并刷新
+  下拉框；
+- 改了 Steps / 过滤框后直接切换下拉框，会弹 **Save / Discard / Cancel** 询问
+  （选 Cancel 则保持原定义选中）。
+
+上面例子（`pdur_down_search`）：种子节点的 `PduRDestPduRef` 值是一个引用路径 →
+第 1 步在 CanIf ECUC 文件里搜这个值拿到实际路径 → 后续步骤用 `path` / `value` 顺着
+`CanIfTxPduBufferRef`、`CanIfBufferHthRef`、`CanIfHthIdSymRef` 往下追 → 最后一步在
+CAN ECUC 文件里收集参数。
 
 ---
 
@@ -108,6 +196,11 @@ open folder
 search box
   ├─ file:<pattern>  → 过滤文件列表
   └─ <content>       → 对全部已缓存 DOM 调 searchContent() → 结果窗口 → 跳转
+
+chain search (Insight)
+  种子节点 → 在 Seed Path 下收集配置 → Step 0 记录
+  每步：file= + mode= + path=（value/key/path）→ searchContent | 收集配置
+  命名链：advancedSearch.txt（exe 同目录）
 ```
 
 技术栈：**C++17**、**Qt 6**（Widgets、Xml、Sql）、**CMake**。
@@ -148,10 +241,14 @@ src/
   arxmlparser.{h,cpp}     # DOM 解析、路径查找、可读 dump、内容搜索
   arxmldatabase.{h,cpp}   # SQLite 索引（elements、indexed_files）
   arxmlutils.{h,cpp}      # 递归收集 *.arxml
+  configsearch.{h,cpp}    # 链式搜索引擎：步骤、过滤、变换
+  resources.qrc           # 图标 + 样式表资源
   ui/
-    mainwindow.{h,cpp,ui} # UI：文件列表、结构树、搜索、导航
-    arxmlcolors.h         # 节点配色
-    style.qss             # 样式表
+    mainwindow.{h,cpp,ui}       # UI：文件列表、结构树、搜索、导航
+    chainsearchpanel.{h,cpp}    # Chain Search 停靠面板（Insight）
+    arxmlcolors.h               # 节点配色
+    icon2.png                   # 应用图标
+    style.qss                   # 样式表
 ```
 
 ---

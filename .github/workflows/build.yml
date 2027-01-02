@@ -29,12 +29,16 @@ jobs:
           Icon=ArxmlViewerPro
           Categories=Utility;
           EOF
-          cp src/ui/icon.png build/ArxmlViewerPro.png
+          cp src/ui/icon2.png build/ArxmlViewerPro.png
+          cp advancedSearch.txt build/
       - run: |
           wget -q https://github.com/probonopd/linuxdeployqt/releases/download/continuous/linuxdeployqt-continuous-x86_64.AppImage
           chmod +x linuxdeployqt-continuous-x86_64.AppImage
           ./linuxdeployqt-continuous-x86_64.AppImage build/ArxmlViewerPro -appimage -no-translations
-      - run: mkdir release && mv *.AppImage release/
+      - run: |
+          mkdir release
+          mv *.AppImage release/
+          cp advancedSearch.txt release/
       - uses: actions/upload-artifact@v4
         with:
           name: ArxmlViewerPro-Linux-x86_64
@@ -89,6 +93,8 @@ jobs:
           EOF
 
           cp build/ArxmlViewerPro.exe release/
+          cp src/ui/icon2.png release/ArxmlViewerPro.png
+          cp advancedSearch.txt release/
 
           # --- 递归收集 exe 与所有插件的 DLL 依赖（Qt6*.dll / libb2-1.dll /
           #     ICU / libgcc_s_seh-1.dll / libstdc++-6.dll / libwinpthread-1.dll ...）---

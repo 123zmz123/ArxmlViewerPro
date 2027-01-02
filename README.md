@@ -84,7 +84,7 @@ jump straight to that file and node in the main window.
 
 ## Right-click menu on a tree node
 
-Right-click any node in the structure tree to get five actions:
+Right-click any node in the structure tree to get six actions:
 
 | Action | What it does | Enabled when |
 |--------|--------------|--------------|
@@ -93,6 +93,104 @@ Right-click any node in the structure tree to get five actions:
 | **Copy Content** | Copy the node's full text content (e.g. a `VALUE` or a reference path) to the clipboard. | The node is a leaf that has text. |
 | **Detail Structure** | Open a window with a readable dump of the selected node's structure. | Always. |
 | **Collect Config** | Collect all configuration parameters (`key/value`) under the selected node (the whole subtree is flattened) and show them as `parameter = value` lines in a window. | Always. |
+| **ChainSearch (use as seed)** | Fill the Chain Search dock's **Seed File** / **Seed Path** with this node and open the dock. | Always. |
+
+---
+
+## Chain Search (Insight)
+
+Chain Search follows a chain of references across ARXML files: starting from a
+**seed** node, each *step* reads a `value` / `key` / `path` from the previous
+step's records and either performs a content search or collects configuration
+parameters under a path. The whole chain is described by a small text DSL, and
+named chains can be stored in `advancedSearch.txt` next to the executable.
+
+### Open it
+
+- Title bar **Insight ▾ → Chain Search** toggles the **Chain Search** dock on the
+  right side.
+- Right-click a tree node → **ChainSearch (use as seed)** fills **Seed File** and
+  **Seed Path** from that node and opens the dock.
+
+### Seed
+
+| Field | Meaning |
+|-------|---------|
+| **Seed File** | Substring of the ARXML file path — the first loaded file that matches is used (e.g. `icsp_mepa_cnf`). |
+| **Seed Path** | AUTOSAR path of the node used as the start point (e.g. `/Continental_08/.../CanTransmit`). |
+| **Tag F** | Optional `;`-separated tag filter, applied when collecting the seed parameters. |
+| **Key F** | Optional `;`-separated key filter. |
+| **Val F** | Optional `;`-separated value filter. |
+
+**Run** first collects every `key/value` parameter under **Seed Path** into
+**Step 0** records (`tag`, `key`, `value`).
+
+### Steps (one step per line)
+
+```
+file=<kw> mode=config|search path=value|key|path|<literal> [kf=a,b] [vf=a,b] [transform=None|LastSegment|FirstSegment]
+```
+
+| Token | Meaning |
+|-------|---------|
+| `file=` | **Required.** File keyword — the first loaded file whose path contains it is the target of the step. |
+| `mode=` | `config` (default): treat the picked value as a **path** and collect the `key/value` parameters under it (filtered by `kf`/`vf`). `search`: treat the picked value as a **content-search keyword**, run `searchContent()` and emit the matching **paths** (used as the next step's input). |
+| `path=` | What to take from each previous-step record: `value` (default), `key`, `path`, or a **literal** string when it is none of those. |
+| `kf=` | Comma-separated key filter (keep only matching parameters). |
+| `vf=` | Comma-separated value filter. |
+| `transform=` | For `config` mode only: trim the picked string before using it as a path — `None` (default), `LastSegment` (text after the last `/`), `FirstSegment` (text before the first `/`). |
+
+- `#` starts a comment; blank lines are ignored.
+- Syntax errors (missing `file=`, unknown token, bad `mode` / `transform`) show a
+  dialog with the line number.
+
+Each step consumes the records of the previous step (deduplicated per step); the
+chain stops as soon as a step produces no records.
+
+### Results
+
+Results are grouped by step (`Step 0` = seed, `Step 1…N` = the steps). For each
+`file -> path` group, its matching parameters are listed indented as
+`key = value`. Click the **file name** link to jump to that file/node in the
+main window. Steps and Results sit in a draggable vertical splitter.
+
+### advancedSearch.txt (named searches)
+
+`advancedSearch.txt` is read from the **executable's directory**
+(`QCoreApplication::applicationDirPath()`; created empty if missing). The
+**Search** dropdown lists its definitions; picking one re-reads the file from
+disk and loads that definition into the Steps editor.
+
+```
+pdur_down_search:
+seedKeyFilter=PduRDestPduRef
+file=canif_canif_ecuc mode=search path=value
+file=canif_canif_ecuc mode=config path=path kf=CanIfTxPduBufferRef
+file=canif_canif_ecuc mode=config path=value kf=CanIfBufferHthRef
+file=canif_canif_ecuc mode=config path=value kf=CanIfHthIdSymRef
+file=can_can_ecuc mode=config path=value
+```
+
+- A line ending with `:` (and containing no `=`) starts a new named definition;
+  the following lines are its body (until the next `name:` line).
+- Optional `seedTagFilter=` / `seedKeyFilter=` / `seedValFilter=` lines **stay in
+  the Steps body** (so they are visible and editable) and are mirrored into the
+  **Tag F / Key F / Val F** fields; editing either place keeps both in sync, and
+  Run / Save read the filters from the body.
+- **Save** writes the currently selected definition (the Steps body, including its
+  `seed*Filter=` lines) back to `advancedSearch.txt`; a short `Saved: <name>` note
+  appears next to the Run button.
+- **New Search** asks for a name and saves the current editors as a new
+  definition (overwrites if the name exists), then refreshes the dropdown.
+- If you change the Steps / filters and then pick another definition from the
+  dropdown, a dialog asks **Save / Discard / Cancel** (Cancel keeps the current
+  definition selected).
+
+In the example above (`pdur_down_search`): the seed node's `PduRDestPduRef`
+value is a reference path → step 1 searches the CanIf ECUC file for that value
+to get the actual paths → the following steps follow `CanIfTxPduBufferRef`,
+`CanIfBufferHthRef`, `CanIfHthIdSymRef` via `path` / `value` → the last step
+collects the parameters in the CAN ECUC file.
 
 ---
 
@@ -117,6 +215,11 @@ open folder
 search box
   ├─ file:<pattern>  → filter file list
   └─ <content>       → searchContent() over all cached DOMs → results window → jump
+
+chain search (Insight)
+  seed node → collect config under Seed Path → Step 0 records
+  each step: file= + mode= + path= (value/key/path) → searchContent | collect config
+  named chains: advancedSearch.txt (next to the executable)
 ```
 
 Technology: **C++17**, **Qt 6** (Widgets, Xml, Sql), **CMake**.
@@ -158,10 +261,14 @@ src/
   arxmlparser.{h,cpp}     # DOM parsing, path lookup, readable dump, content search
   arxmldatabase.{h,cpp}   # SQLite index (elements, indexed_files)
   arxmlutils.{h,cpp}      # recursive *.arxml collection
+  configsearch.{h,cpp}    # chain search engine: steps, filters, transforms
+  resources.qrc           # icons + stylesheet
   ui/
-    mainwindow.{h,cpp,ui} # UI: file list, structure tree, search, navigation
-    arxmlcolors.h         # node colors
-    style.qss             # stylesheet
+    mainwindow.{h,cpp,ui}       # UI: file list, structure tree, search, navigation
+    chainsearchpanel.{h,cpp}    # Chain Search dock panel (Insight)
+    arxmlcolors.h               # node colors
+    icon2.png                   # application icon
+    style.qss                   # stylesheet
 ```
 
 ---

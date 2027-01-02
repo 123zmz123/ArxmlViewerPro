@@ -5,6 +5,7 @@
 #include "../arxmldatabase.h"
 #include "../arxmlutils.h"
 #include "arxmlcolors.h"
+#include "chainsearchpanel.h"
 
 #include <QDebug>
 #include <QClipboard>
@@ -21,6 +22,7 @@
 #include <QTreeView>
 #include <QStyledItemDelegate>
 #include <QDialog>
+#include <QDockWidget>
 #include <QPlainTextEdit>
 #include <QVBoxLayout>
 #include <QFont>
@@ -138,6 +140,19 @@ MainWindow::MainWindow(QWidget *parent)
     connect(forwardAction, &QAction::triggered, this, &MainWindow::onForward);
     addAction(backAction);
     addAction(forwardAction);
+
+    // ---- Insight 面板（链式配置搜索） ----
+    m_chainSearchDock = new QDockWidget("Chain Search", this);
+    m_chainSearchDock->setObjectName("insightDock");
+    auto findParser = [this](const QString &kw) { return findParserByKeyword(kw); };
+    auto navigate   = [this](const QString &file, const QString &path) {
+        recordCurrentPosition();
+        navigateToPosition({ file, path });
+    };
+    m_chainSearch = new ChainSearchPanel(findParser, navigate, m_chainSearchDock);
+    m_chainSearchDock->setWidget(m_chainSearch);
+    addDockWidget(Qt::RightDockWidgetArea, m_chainSearchDock);
+    m_chainSearchDock->hide();
 }
 
 MainWindow::~MainWindow()
@@ -161,6 +176,10 @@ void MainWindow::setupTitleBar()
     QPushButton *navBtn = new QPushButton("Navigate");
     navBtn->setObjectName("titleNavBtn");
 
+    // Insight 面板按钮
+    m_insightBtn = new QPushButton("Insight");
+    m_insightBtn->setObjectName("titleInsightBtn");
+
     QPushButton *minBtn = new QPushButton("─");
     minBtn->setObjectName("titleMinBtn");
     QPushButton *maxBtn = new QPushButton("□");
@@ -173,6 +192,7 @@ void MainWindow::setupTitleBar()
     layout->setSpacing(4);
     layout->addWidget(projectBtn);
     layout->addWidget(navBtn);
+    layout->addWidget(m_insightBtn);
     layout->addStretch();
     layout->addWidget(minBtn);
     layout->addWidget(maxBtn);
@@ -203,6 +223,20 @@ void MainWindow::setupTitleBar()
     connect(forwardAction2, &QAction::triggered, this, &MainWindow::onForward);
     connect(navBtn, &QPushButton::clicked, this, [navMenu, navBtn]() {
         navMenu->exec(navBtn->mapToGlobal(QPoint(0, navBtn->height())));
+    });
+
+    // Insight 菜单（下面一级：Chain Search）
+    QMenu *insightMenu = new QMenu(this);
+    QAction *chainSearchAction = insightMenu->addAction("Chain Search");
+    connect(chainSearchAction, &QAction::triggered, this, [this]() {
+        if (!m_chainSearchDock) return;
+        if (m_chainSearchDock->isVisible())
+            m_chainSearchDock->hide();
+        else
+            showChainSearchDock();
+    });
+    connect(m_insightBtn, &QPushButton::clicked, this, [this, insightMenu]() {
+        insightMenu->exec(m_insightBtn->mapToGlobal(QPoint(0, m_insightBtn->height())));
     });
 
     // 窗口控制
@@ -586,6 +620,9 @@ void MainWindow::onTreeContextMenu(const QPoint &pos)
     QAction *collectAction = menu.addAction("Collect Config");
     collectAction->setEnabled(true);
 
+    QAction *chainSearchAction = menu.addAction("ChainSearch (use as seed)");
+    chainSearchAction->setEnabled(true);
+
     QAction *chosen = menu.exec(m_treeView->viewport()->mapToGlobal(pos));
     if (chosen == navAction && isPath) {
         // 调试：查询 DB 并显示结果
@@ -696,6 +733,13 @@ void MainWindow::onTreeContextMenu(const QPoint &pos)
         if (text.isEmpty())
             text = "(no config found under this path)";
         showTextDialog("Config — " + curPath, text);
+    } else if (chosen == chainSearchAction) {
+        const QString curPath  = idx.data(RoleCurPath).toString();
+        const QString filePath = idx.data(RoleFilePath).toString();
+        if (m_chainSearch)
+            m_chainSearch->setSeed(filePath, curPath);
+        if (m_chainSearchDock)
+            showChainSearchDock();
     }
 }
 
@@ -772,4 +816,28 @@ void MainWindow::onForward()
     NavPosition pos = m_forwardStack.takeLast();
     navigateToPosition(pos);
     statusBar()->showMessage(QString("Forward to %1").arg(QFileInfo(pos.filePath).fileName()));
+}
+
+ArxmlParser *MainWindow::findParserByKeyword(const QString &fileKeyword)
+{
+    if (fileKeyword.isEmpty())
+        return nullptr;
+    for (auto it = m_parsers.constBegin(); it != m_parsers.constEnd(); ++it) {
+        if (it.key().contains(fileKeyword, Qt::CaseInsensitive))
+            return it.value();
+    }
+    return nullptr;
+}
+
+
+void MainWindow::showChainSearchDock()
+{
+    if (!m_chainSearchDock) return;
+    const bool wasVisible = m_chainSearchDock->isVisible();
+    m_chainSearchDock->setVisible(true);
+    m_chainSearchDock->raise();
+    if (!wasVisible) {
+        const int w = qMin(560, qMax(360, width() / 2));
+        resizeDocks({ m_chainSearchDock }, { w }, Qt::Horizontal);
+    }
 }

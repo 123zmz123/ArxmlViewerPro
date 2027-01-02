@@ -13,6 +13,8 @@ qt_add_executable(ArxmlViewerPro
     src/main.cpp
     src/ui/mainwindow.cpp src/ui/mainwindow.h src/ui/mainwindow.ui
     src/arxmlparser.cpp src/arxmldatabase.cpp src/arxmlutils.cpp
+    src/configsearch.cpp src/configsearch.h
+    src/ui/chainsearchpanel.cpp src/ui/chainsearchpanel.h
     src/resources.qrc
 )
 target_link_libraries(ArxmlViewerPro PRIVATE Qt6::Core Qt6::Sql Qt6::Xml Qt6::Widgets)

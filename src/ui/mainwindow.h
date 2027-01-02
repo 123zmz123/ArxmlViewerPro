@@ -13,6 +13,8 @@ class QTreeView;
 class QLineEdit;
 class QPushButton;
 class QStandardItemModel;
+class QDockWidget;
+class ChainSearchPanel;
 
 namespace Ui { class MainWindow; }
 
@@ -62,6 +64,8 @@ private:
     void showTextDialog(const QString &title, const QString &text);
     QList<NavPosition> searchAllParsersContent(const QString &needle, bool exact, bool caseSensitive);
     void showContentResultsDialog(const QList<NavPosition> &results);
+    ArxmlParser *findParserByKeyword(const QString &fileKeyword);
+    void showChainSearchDock();
 
     Ui::MainWindow *ui;
     QString m_currentDir;
@@ -82,6 +86,10 @@ private:
 
     ArxmlDatabase *m_db;
     QMap<QString, ArxmlParser *> m_parsers;
+
+    QDockWidget *m_chainSearchDock = nullptr;
+    QPushButton *m_insightBtn  = nullptr;
+    ChainSearchPanel *m_chainSearch    = nullptr;
 };
 
 #endif // MAINWINDOW_H

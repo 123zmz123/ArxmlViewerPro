@@ -359,6 +359,52 @@ QStringList ArxmlParser::collectChildKeyValuePair(const QDomElement &el)
     return res;
 }
 
+QStringList ArxmlParser::collectKeyValueByPathWithFilter(const QString &path, const QStringList &tagFilter, const QStringList &keyFilter, const QStringList &valFilter)
+{
+     QStringList all = collectKeyValueByPath(path);
+     if(tagFilter.isEmpty()&& keyFilter.isEmpty() && valFilter.isEmpty()) {
+        return all;
+    }
+
+
+    QStringList res;
+    res.reserve(all.size());
+    for(int i =0; i+2 <all.size();i+=3) {
+        bool hit = false;
+        const QString tag = all[i];
+        const QString key = all[i+1];
+        const QString val = all[i+2];
+
+        for(const QString &f: tagFilter){
+            if(tag.contains(f) && !f.isEmpty()){
+                hit = true;
+                break;
+            } 
+        }
+
+        for(const QString &f: keyFilter){
+            if(key.contains(f)&& !f.isEmpty()){
+                hit = true;
+                break;
+            } 
+        }
+
+        for(const QString &f: valFilter){
+            if(val.contains(f)&& !f.isEmpty()){
+                hit = true;
+                break;
+            } 
+        }
+
+        if(hit) 
+            res << tag << key << val;
+
+    } 
+
+    return res;
+
+}
+
 QString ArxmlParser::dumpReadable(const QDomElement &el)
 {
     QString out;

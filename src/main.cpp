@@ -20,7 +20,11 @@ int main(int argc, char *argv[])
 
         qDebug().noquote() << "parsed:" << parser.filePath();
 
-        auto res = parser.collectKeyValueByPath("/Continental_08/PowerSAR/Icsp_Mepa/EcucModuleConfigurationValuess/icsp_mepa_cnf/S1_QM/CanReceive");
+        // auto res = parser.collectKeyValueByPath("/Continental_08/PowerSAR/Icsp_Mepa/EcucModuleConfigurationValuess/icsp_mepa_cnf/S1_QM/CanReceive");
+        // auto res = parser.collectKeyValueByPathWithFilter("/Continental_08/PowerSAR/Icsp_Mepa/EcucModuleConfigurationValuess/icsp_mepa_cnf/S1_QM/CanReceive"
+        // ,{},{"ASILLevel"},{"QM"});
+        auto res = parser.collectKeyValueByPathWithFilter("/Continental_08/PowerSAR/Icsp_Mepa/EcucModuleConfigurationValuess/icsp_mepa_cnf/S1_QM/CanReceive"
+        ,{},{},{});
         for (int i = 0; i + 2 < res.size(); i += 3)
         {
             const QString keyShort = res[i+1].section('/', -1); // 只取末段（参数名）
@@ -34,7 +38,7 @@ int main(int argc, char *argv[])
 
     #else
     QApplication app(argc, argv);
-    app.setWindowIcon(QIcon(":/ui/icon.png"));
+    app.setWindowIcon(QIcon(":/ui/icon2.png"));
 
     MainWindow w;
     w.show();

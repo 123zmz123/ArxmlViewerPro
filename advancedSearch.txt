@@ -1,0 +1,7 @@
+pdur_down_search:
+seedKeyFilter=PduRDestPduRef
+file=canif_canif_ecuc mode=search path=value
+file=canif_canif_ecuc mode=config path=path kf=CanIfTxPduBufferRef
+file=canif_canif_ecuc mode=config path=value kf=CanIfBufferHthRef
+file=canif_canif_ecuc mode=config path=value kf=CanIfHthIdSymRef
+file=can_can_ecuc mode=config path=value

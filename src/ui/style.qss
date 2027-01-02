@@ -6,7 +6,7 @@ QMainWindow {
 QWidget#titleBar {
     background: #2B2D30;
 }
-QPushButton#titleProjectBtn, QPushButton#titleNavBtn {
+QPushButton#titleProjectBtn, QPushButton#titleNavBtn, QPushButton#titleInsightBtn {
     background: transparent;
     color: #A9B7C6;
     border: none;
@@ -14,7 +14,7 @@ QPushButton#titleProjectBtn, QPushButton#titleNavBtn {
     padding: 4px 10px;
     font-size: 13px;
 }
-QPushButton#titleProjectBtn:hover, QPushButton#titleNavBtn:hover {
+QPushButton#titleProjectBtn:hover, QPushButton#titleNavBtn:hover, QPushButton#titleInsightBtn:hover {
     background: #4B6EAF;
     color: #FFFFFF;
 }
